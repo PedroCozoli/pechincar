@@ -10,10 +10,13 @@ rem outra nao consegue abri-lo: e isso que impede duas rodadas ao mesmo tempo.
 chcp 65001 >nul
 cd /d "%~dp0.."
 if not exist logs mkdir logs
+set COMECOU=
 call :rodar %1 >>"logs\rodar-local.log" 2>&1
+if not defined COMECOU exit /b 1
 exit /b %errorlevel%
 
 :rodar
+set COMECOU=1
 set GIT_TERMINAL_PROMPT=0
 set GCM_INTERACTIVE=never
 set SO_O_QUE_FALHOU=
