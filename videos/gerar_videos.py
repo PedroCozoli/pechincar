@@ -535,7 +535,9 @@ def main():
         itens = []
         for r in ranking.get(cat["slug"], {}).get("produtos", []):
             p = produtos.get(r["codigo"])
-            if p and p.get("link") and p.get("nome"):
+            # Só entra produto completo: link, nome de verdade (não o código), foto e preço
+            if (p and p.get("link") and p.get("nome") and p["nome"] != p.get("codigo")
+                    and p.get("imagem") and p.get("preco")):
                 data = p.get("precoConferidoEm")
                 quando = (datetime.fromisoformat(data.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%d/%m")
                           if data else semana)
@@ -546,7 +548,7 @@ def main():
             if len(itens) == TOP:
                 break
         if len(itens) < 3:
-            print(f"{cat['nome']}: só {len(itens)} produtos com link; preciso de 3 ou mais. Pulei.")
+            print(f"{cat['nome']}: só {len(itens)} produtos completos; preciso de 3 ou mais. Pulei.")
             continue
 
         com_queda = [p for p in itens if p.get("comp")]

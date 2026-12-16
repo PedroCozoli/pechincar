@@ -1,21 +1,22 @@
-name: 2. Atualizar preços e publicar o site
+# A leitura do Mercado Livre roda no computador (scripts/rodar-local.cmd). Aqui só monta e publica.
+name: 2. Montar e publicar o site
 
 on:
   push:
     branches: [main]
-    paths: ["LINKS-GERADOS.txt", "config.json", "dados/kits.json", "estilo.css", "scripts/**"]
+    paths: ["dados/**", "config.json", "estilo.css", "scripts/**"]
   schedule:
     - cron: "13 9 * * *"    # todo dia, 06:13 em Brasília
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
   issues: write
 
 concurrency:
-  group: pechincar
+  group: pechincar-site
   cancel-in-progress: false
 
 jobs:
@@ -30,22 +31,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Ligar os links colados aos produtos
-        run: node scripts/importar-links.js
-
-      - name: Atualizar nome, foto e preço
-        run: node scripts/atualizar-dados.js
-
       - name: Montar o site
         run: node scripts/gerar-site.js
-
-      - name: Salvar os dados
-        run: |
-          git config user.name "robo-pechincar"
-          git config user.email "robo-pechincar@users.noreply.github.com"
-          git add dados LINKS-GERADOS.txt PRECISA-DE-LINK.txt
-          git diff --staged --quiet || git commit -m "Atualização automática $(date -u +'%F %H:%M')"
-          git push
 
       - name: Fechar o aviso quando todos tiverem link
         env:

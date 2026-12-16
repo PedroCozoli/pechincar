@@ -49,6 +49,7 @@ jobs:
           git config user.email "robo-pechincar@users.noreply.github.com"
           git add videos/saida
           git diff --staged --quiet || git commit -m "Vídeos da semana $(date -u +%F)"
+          git pull --rebase
           git push
 
       - name: Publicar o site com os vídeos novos

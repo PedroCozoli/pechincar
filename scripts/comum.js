@@ -27,12 +27,16 @@ function salvarJson(arquivo, dados) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Status devolvido quando o Mercado Livre troca a página por uma verificação de conta.
+const BLOQUEIO = "verificação de conta";
+
 // Baixa uma página seguindo redirecionamentos. Devolve { ok, status, url, html }.
 async function baixar(url, tentativas = 2) {
   for (let i = 0; i < tentativas; i++) {
     try {
       const r = await fetch(url, { headers: CABECALHOS, redirect: "follow" });
       const html = await r.text();
+      if (r.url.includes("/account-verification")) return { ok: false, status: BLOQUEIO, url: r.url, html: "" };
       if (r.ok) return { ok: true, status: r.status, url: r.url, html };
       if (i === tentativas - 1) return { ok: false, status: r.status, url: r.url, html: "" };
     } catch (e) {
@@ -51,6 +55,60 @@ function codigoDoLink(url) {
   m = url.match(/(MLB)-?(\d{6,})/i);
   if (m) return (m[1] + m[2]).toUpperCase();
   return null;
+}
+
+// Copia do texto o objeto JSON que começa na posição dada.
+function objetoEm(texto, inicio) {
+  let nivel = 0, emTexto = false;
+  for (let i = inicio; i < texto.length; i++) {
+    const c = texto[i];
+    if (emTexto) {
+      if (c === "\\") i++;
+      else if (c === '"') emTexto = false;
+    } else if (c === '"') emTexto = true;
+    else if (c === "{") nivel++;
+    else if (c === "}" && --nivel === 0) return JSON.parse(texto.slice(inicio, i + 1));
+  }
+  return null;
+}
+
+// O link de afiliado abre uma página com o produto dele em destaque, seguido de outros parecidos.
+// Devolve { codigos, dados } do produto em destaque, ou null se não der para ter certeza.
+function produtoEmDestaque(html) {
+  try {
+    const marca = '"polycards":[';
+    const i = html.indexOf(marca + "{");
+    if (i < 0) return null;
+    const cartao = objetoEm(html, i + marca.length);
+    const foto = cartao.pictures.pictures[0].id;
+    // A foto de compartilhamento da página é a do destaque: se não bater, não arrisca.
+    const capa = html.match(/<meta property="og:image" content="([^"]+)"/);
+    if (!capa || !capa[1].includes(foto)) return null;
+
+    const parte = (tipo) => ((cartao.components || []).find((c) => c.type === tipo) || {})[tipo];
+    const preco = parte("price") || {};
+    const atual = preco.current_price && preco.current_price.value;
+    const antes = preco.previous_price && preco.previous_price.value;
+    const nota = ((parte("review_compacted") || {}).alt_text || "").match(/([\d.,]+) de 5/);
+    return {
+      codigos: [cartao.metadata.product_id, cartao.metadata.id].filter(Boolean),
+      dados: {
+        nome: (parte("title") || {}).text || null,
+        imagem: `https://http2.mlstatic.com/D_NQ_NP_2X_${foto}-F.webp`,
+        preco: atual || null,
+        precoOriginal: atual && antes > atual ? antes : null,
+        nota: nota ? Number(nota[1].replace(",", ".")) : null,
+        avaliacoes: null,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Produto pronto para aparecer: nome de verdade, foto, preço e link.
+function estaCompleto(p) {
+  return Boolean(p && p.link && p.nome && p.nome !== p.codigo && p.imagem && p.preco);
 }
 
 // Link limpo do produto, sem rastreio.
@@ -87,5 +145,6 @@ function hoje() {
 
 module.exports = {
   RAIZ, DADOS, lerJson, salvarJson, baixar, esperar,
+  BLOQUEIO, produtoEmDestaque, estaCompleto,
   codigoDoLink, linkLimpo, slug, escapar, reais, hoje,
 };

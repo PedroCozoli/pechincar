@@ -11,7 +11,7 @@ const daCategoria = {
   "Centrais Multimídia": ["MLB333333"],
   "Ferramentas para Veículos": ["MLB444444"],
 };
-const ids = { "Som Automotivo": "MLB900001", "Centrais Multimídia": "MLB900002", "Ferramentas para Veículos": "MLB900003" };
+const ids = { "Som Automotivo": "MLB900001", "Centrais Multimídia": "MLB455582", "Ferramentas para Veículos": "MLB900003" };
 const porId = Object.fromEntries(Object.entries(ids).map(([n, i]) => [i, n]));
 // links curtos falsos: meli.la/AAA -> produto
 const curtos = { "meli.la/AAA111": "MLB111111", "meli.la/BBB222": "MLB222222", "meli.la/CCC333": "MLB333333", "meli.la/DDD444": "MLB444444" };
@@ -21,7 +21,7 @@ function resposta(url, corpo, status = 200, final = url) {
 }
 
 global.fetch = async (url) => {
-  if (url.startsWith("https://api.mercadolibre.com/categories/MLB1747")) {
+  if (url.startsWith("https://api.mercadolibre.com/categories/MLB5672")) {
     return resposta(url, JSON.stringify({ children_categories: Object.entries(ids).map(([name, id]) => ({ id, name })) }));
   }
   if (url.startsWith("https://api.mercadolibre.com/categories/")) {

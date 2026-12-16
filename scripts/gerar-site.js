@@ -1,10 +1,10 @@
 // Passo 5 (automático): monta o site na pasta "site".
-// Só aparecem produtos que já têm link de afiliado.
+// Só aparecem produtos com link de afiliado, nome, foto e preço.
 //
 // Uso: node scripts/gerar-site.js
 const path = require("path");
 const fs = require("fs");
-const { RAIZ, DADOS, lerJson, escapar, reais } = require("./comum");
+const { RAIZ, DADOS, lerJson, escapar, reais, estaCompleto } = require("./comum");
 
 const config = lerJson(path.join(RAIZ, "config.json"));
 const ranking = lerJson(path.join(DADOS, "ranking.json"), {});
@@ -78,7 +78,7 @@ ${preco}
 function listaDaCategoria(cat) {
   const r = ranking[cat.slug];
   if (!r) return [];
-  return r.produtos.map((x) => ({ ...produtos[x.codigo], posicao: x.posicao })).filter((p) => p.codigo && p.link);
+  return r.produtos.map((x) => ({ ...produtos[x.codigo], posicao: x.posicao })).filter(estaCompleto);
 }
 
 function escrever(caminho, html) {
@@ -116,14 +116,14 @@ ${lista.length ? `<div class="grade">${lista.map((p) => cartao(p, p.posicao)).jo
   // Kits montados (dados/kits.json)
   if (kits.length) {
     const blocos = kits.map((kit) => {
-      const itens = (kit.itens || []).map((c) => produtos[c]).filter((p) => p && p.link);
+      const itens = (kit.itens || []).map((c) => produtos[c]).filter(estaCompleto);
       const total = itens.reduce((s, p) => s + (p.preco || 0), 0);
       return `<section class="kit">
 <h2>${escapar(kit.nome)}</h2>
 ${kit.descricao ? `<p>${escapar(kit.descricao)}</p>` : ""}
 ${kit.carros ? `<p class="carros">Para: ${escapar(kit.carros.join(", "))}</p>` : ""}
 <div class="grade">${itens.map((p) => cartao(p)).join("\n")}</div>
-${total ? `<p class="total">Total do kit: <strong>${reais(total)}</strong> (soma dos preços conferidos)</p>` : ""}
+${total && itens.length === (kit.itens || []).length ? `<p class="total">Total do kit: <strong>${reais(total)}</strong> (soma dos preços conferidos)</p>` : ""}
 </section>`;
     });
     const titulo = "Kits de som montados, peça por peça";
@@ -159,7 +159,7 @@ ${total ? `<p class="total">Total do kit: <strong>${reais(total)}</strong> (soma
   fs.writeFileSync(path.join(SAIDA, ".nojekyll"), "");
 
   const total = config.categorias.reduce((s, c) => s + listaDaCategoria(c).length, 0);
-  console.log(`Site gerado em /site: ${urls.length} páginas, ${total} produtos com link.`);
+  console.log(`Site gerado em /site: ${urls.length} páginas, ${total} produtos completos.`);
 }
 
 main();

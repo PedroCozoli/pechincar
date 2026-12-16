@@ -4,7 +4,9 @@
 //
 // Uso: node scripts/atualizar-dados.js
 const path = require("path");
-const { DADOS, lerJson, salvarJson, baixar, esperar } = require("./comum");
+const {
+  DADOS, BLOQUEIO, lerJson, salvarJson, baixar, esperar, produtoEmDestaque, estaCompleto,
+} = require("./comum");
 
 const ARQ_RANKING = path.join(DADOS, "ranking.json");
 const ARQ_LINKS = path.join(DADOS, "links.json");
@@ -76,57 +78,79 @@ function extrairDados(html) {
   };
 }
 
+// Junta o que foi lido agora com o que já se sabia do produto.
+function guardarDados(produtos, codigo, { url, link }, novo) {
+  const antigo = produtos[codigo] || {};
+  const nomeAntigo = antigo.nome !== codigo ? antigo.nome : null;
+  const p = {
+    codigo,
+    url,
+    link,
+    nome: novo.nome || nomeAntigo || null,
+    imagem: novo.imagem || antigo.imagem || null,
+    preco: novo.preco ?? antigo.preco ?? null,
+    nota: novo.nota ?? antigo.nota ?? null,
+    avaliacoes: novo.avaliacoes ?? antigo.avaliacoes ?? null,
+    precoOriginal: novo.preco ? novo.precoOriginal : antigo.precoOriginal ?? null,
+    precoConferidoEm: novo.preco ? new Date().toISOString() : antigo.precoConferidoEm || null,
+    historico: antigo.historico || [],
+  };
+  // Guarda um preço por dia (últimos 120 dias) para o "antes e agora" dos vídeos
+  if (novo.preco) {
+    const dia = new Date().toISOString().slice(0, 10);
+    p.historico = [...p.historico.filter((x) => x.d !== dia), { d: dia, p: novo.preco }].slice(-120);
+    if (antigo.preco && antigo.preco !== novo.preco) {
+      console.log(`${codigo}: preço mudou de ${antigo.preco} para ${novo.preco}`);
+    }
+  }
+  produtos[codigo] = p;
+}
+
+const MAX_BLOQUEIOS = 3;
+
 async function main() {
   const ranking = lerJson(ARQ_RANKING, {});
   const links = lerJson(ARQ_LINKS, {});
   const produtos = lerJson(ARQ_PRODUTOS, {});
-  let ok = 0, falhas = 0;
+  let lidos = 0, falhas = 0, bloqueios = 0;
 
   const codigos = new Set();
   for (const cat of Object.values(ranking)) for (const p of cat.produtos || []) codigos.add(p.codigo);
+  const comLink = [...codigos].filter((c) => links[c]);
 
-  for (const codigo of codigos) {
-    if (!links[codigo]) continue;
-    const url = links[codigo].url;
-    const r = await baixar(url);
-    if (!r.ok) {
-      console.log(`! ${codigo}: página não abriu (${r.status}). Mantive os dados anteriores.`);
-      falhas++;
+  for (const codigo of comLink) {
+    let novo = null;
+
+    if (bloqueios < MAX_BLOQUEIOS) {
+      const r = await baixar(links[codigo].url, 1);
+      if (r.ok) novo = extrairDados(r.html);
+      else console.log(`! ${codigo}: página não abriu (${r.status}).`);
+      bloqueios = r.status === BLOQUEIO ? bloqueios + 1 : 0;
+      if (bloqueios === MAX_BLOQUEIOS) {
+        console.log("! O Mercado Livre está pedindo verificação. Parei de abrir páginas de produto nesta rodada.");
+      }
       await esperar(1500);
-      continue;
     }
-    const novo = extrairDados(r.html);
-    const antigo = produtos[codigo] || {};
-    produtos[codigo] = {
-      codigo,
-      url,
-      link: links[codigo].link,
-      nome: novo.nome || antigo.nome || codigo,
-      imagem: novo.imagem || antigo.imagem || null,
-      preco: novo.preco ?? antigo.preco ?? null,
-      nota: novo.nota ?? antigo.nota ?? null,
-      avaliacoes: novo.avaliacoes ?? antigo.avaliacoes ?? null,
-      precoOriginal: novo.preco ? novo.precoOriginal : antigo.precoOriginal ?? null,
-      precoConferidoEm: novo.preco ? new Date().toISOString() : antigo.precoConferidoEm || null,
-      historico: antigo.historico || [],
-    };
-    // Guarda um preço por dia (últimos 120 dias) para o "antes e agora" dos vídeos
-    if (novo.preco) {
-      const dia = new Date().toISOString().slice(0, 10);
-      const h = produtos[codigo].historico.filter((x) => x.d !== dia);
-      h.push({ d: dia, p: novo.preco });
-      produtos[codigo].historico = h.slice(-120);
+
+    // Produto ainda sem dados: usa a página do próprio link de afiliado.
+    // Só nesse caso, para o robô não ficar gerando cliques nos seus links todo dia.
+    if (!(novo && novo.preco) && !estaCompleto(produtos[codigo])) {
+      const r = await baixar(links[codigo].link, 1);
+      const destaque = r.ok && produtoEmDestaque(r.html);
+      if (destaque && destaque.codigos.includes(codigo)) novo = destaque.dados;
+      await esperar(1500);
     }
-    if (antigo.preco && novo.preco && antigo.preco !== novo.preco) {
-      console.log(`${codigo}: preço mudou de ${antigo.preco} para ${novo.preco}`);
-    }
-    ok++;
-    await esperar(1500);
+
+    if (novo && (novo.nome || novo.preco)) lidos++;
+    else falhas++;
+    guardarDados(produtos, codigo, links[codigo], novo || {});
   }
 
   salvarJson(ARQ_PRODUTOS, produtos);
-  console.log(`Dados atualizados: ${ok} produtos. Falhas: ${falhas}.`);
+  const completos = comLink.filter((c) => estaCompleto(produtos[c])).length;
+  console.log(`Lidos agora: ${lidos}. Sem leitura nova: ${falhas}.`);
+  console.log(`${completos} de ${comLink.length} produtos com link têm nome, foto e preço.`);
 }
 
 if (require.main === module) main();
-module.exports = { extrairDados };
+module.exports = { extrairDados, guardarDados };

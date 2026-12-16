@@ -12,6 +12,7 @@ const {
 const config = lerJson(path.join(RAIZ, "config.json"));
 const ARQ_RANKING = path.join(DADOS, "ranking.json");
 const ARQ_LINKS = path.join(DADOS, "links.json");
+const ARQ_RODADA = path.join(DADOS, "rodada-ranking.json");
 const ARQ_PRECISA = path.join(RAIZ, "PRECISA-DE-LINK.txt");
 
 // Descobre o código da categoria pelo nome, olhando as subcategorias da raiz.
@@ -79,7 +80,7 @@ function obterToken() {
 async function pedirToken() {
   const { ML_CLIENT_ID, ML_CLIENT_SECRET } = process.env;
   if (!ML_CLIENT_ID || !ML_CLIENT_SECRET) {
-    console.log("  API oficial: faltam os secrets ML_CLIENT_ID e ML_CLIENT_SECRET.");
+    console.log("  API oficial: faltam ML_CLIENT_ID e ML_CLIENT_SECRET.");
     return null;
   }
   try {
@@ -133,11 +134,6 @@ async function lerDaApi(nome, id) {
     console.log(`  ${nome}: erro na API oficial (${e.message}).`);
     return [];
   }
-}
-
-// Passa o resultado para as próximas etapas do workflow do GitHub.
-function saida(nome, valor) {
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${nome}=${valor}\n`);
 }
 
 async function main() {
@@ -198,9 +194,9 @@ async function main() {
   const unicos = [...precisa.values()];
   fs.writeFileSync(ARQ_PRECISA, unicos.join("\n") + (unicos.length ? "\n" : ""));
 
-  saida("falharam", falharam.join(", "));
+  // Quando este arquivo muda no GitHub, o workflow de aviso abre a issue da semana.
   // Na terça só vale um aviso novo se alguma categoria tiver vindo.
-  saida("avisar", !soFalhas || vieram.length > 0);
+  if (!soFalhas || vieram.length) salvarJson(ARQ_RODADA, { em: new Date().toISOString(), vieram, falharam });
 
   console.log(`\nVieram: ${vieram.join(", ") || "nenhuma"}. Falharam: ${falharam.join(", ") || "nenhuma"}.`);
   console.log(

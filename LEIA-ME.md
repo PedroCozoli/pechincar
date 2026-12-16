@@ -1,6 +1,6 @@
 # Pechincar: site e vídeos de afiliado no automático
 
-O sistema roda sozinho no GitHub, de graça: monta o site, gera os vídeos e posta no YouTube, Instagram e Facebook. Sua parte é colar os links uma vez por semana, uns 2 minutos.
+O sistema roda sozinho: o seu computador lê o Mercado Livre, e o GitHub, de graça, monta o site, gera os vídeos e posta no YouTube, Instagram e Facebook. Sua parte é colar os links uma vez por semana, uns 2 minutos.
 
 ## Antes de tudo: garantir o nome
 
@@ -20,15 +20,15 @@ Textos prontos para os perfis:
 
 | Quando | Quem | O que acontece |
 | --- | --- | --- |
-| Toda segunda | Robô | Lê o ranking de mais vendidos de cada categoria e lista os produtos novos em `PRECISA-DE-LINK.txt`. Abre um aviso (issue) no GitHub com a lista, e você recebe por e-mail. |
-| Toda terça | Robô | Tenta de novo só as categorias que falharam na segunda. |
+| Toda segunda, 7h | Seu computador | Lê o ranking de mais vendidos de cada categoria e lista os produtos novos em `PRECISA-DE-LINK.txt`. O GitHub abre um aviso (issue) com a lista, e você recebe por e-mail. |
+| Toda terça, 7h | Seu computador | Tenta de novo só as categorias que falharam na segunda. |
 | Quando chegar o aviso | Você (2 min) | Copia a lista, cola no gerador de links do painel de afiliados do Mercado Livre, clica em Gerar e cola os links gerados em `LINKS-GERADOS.txt`. |
-| Logo depois | Robô | Abre cada link para saber de qual produto ele é (a ordem não importa), puxa nome, foto, preço e nota, monta o site e publica. Fecha o aviso. |
+| Em até 30 min | Seu computador | Abre cada link para saber de qual produto ele é (a ordem não importa), guarda nome, foto, preço e nota e envia ao GitHub, que publica o site e fecha o aviso. |
 | Toda quarta | Robô | Gera um vídeo vertical por categoria com os 5 mais vendidos: produto entrando com animação, preço de antes riscado e o de agora, selo de desconto, narração com voz de IA e legenda. Abre com o produto que mais caiu de preço. Tudo com ferramentas grátis. |
 | Todo dia, 18h | Robô | Posta um vídeo da fila em cada rede configurada. |
-| Todo dia | Robô | Confere os preços e republica o site. |
+| Todo dia, 7h | Seu computador | Tenta conferir os preços e envia os dados. O site é republicado. |
 
-Produto sem link não aparece no site. Link de afiliado nunca é encurtado nem alterado, como o programa exige.
+Produto sem link, nome, foto ou preço não aparece no site nem nos vídeos. Link de afiliado nunca é encurtado nem alterado, como o programa exige.
 
 ## Instalar (uma vez, uns 15 minutos)
 
@@ -37,7 +37,7 @@ Produto sem link não aparece no site. Link de afiliado nunca é encurtado nem a
 3. No repositório, vá em **Settings → Pages** e em "Source" escolha **GitHub Actions**.
 4. Em **Settings → Actions → General → Workflow permissions**, marque **Read and write permissions** e salve.
 5. Em `config.json`, troque `SEU-USUARIO` pelo seu usuário do GitHub.
-6. Vá em **Actions**, abra **"1. Buscar mais vendidos"** e clique em **Run workflow**. Em um minuto chega o primeiro aviso com a lista.
+6. No computador, rode `scripts\rodar-local.cmd ranking`. O primeiro aviso com a lista chega em seguida.
 
 O site fica em `https://SEU-USUARIO.github.io/pechincar`. Dá para usar um domínio próprio depois, em Settings → Pages.
 
@@ -67,18 +67,27 @@ Pode colar com texto junto ou fora de ordem: o robô só pega os links e descobr
 ]
 ```
 
+## A parte que roda no seu computador
+
+O Mercado Livre bloqueia as leituras feitas pelo GitHub, então elas rodam aqui, pelo Agendador de Tarefas do Windows:
+
+- **Pechincar - rodada do dia:** todo dia às 7h. Se o computador estiver desligado, roda assim que possível.
+- **Pechincar - links colados:** a cada 30 minutos, só trabalha se houver links novos.
+
+O computador precisa estar ligado e com a sua sessão do Windows aberta (pode estar bloqueada). O que aconteceu fica em `logs/rodar-local.log`. Para rodar na hora, abra `scripts\rodar-local.cmd`. Não mude esta pasta de lugar sem refazer as tarefas.
+
 ## Se algo der errado
 
 - **Aba Actions com X vermelho:** clique no item para ver a mensagem. Os scripts escrevem em português o que aconteceu.
 - **"Não consegui abrir" o ranking ou um produto:** o Mercado Livre pode ter bloqueado o acesso naquele momento. O robô mantém os dados anteriores e tenta de novo no dia seguinte.
-- **Categoria que falhou no ranking:** o robô tenta 4 vezes, depois usa a API oficial, e o aviso da semana diz qual falhou. A API só funciona com os secrets `ML_CLIENT_ID` e `ML_CLIENT_SECRET`, de um aplicativo criado em [Mercado Livre Developers](https://developers.mercadolivre.com.br).
+- **Categoria que falhou no ranking:** o robô tenta 4 vezes, depois usa a API oficial, e o aviso da semana diz qual falhou. A API só funciona com as variáveis de ambiente do Windows `ML_CLIENT_ID` e `ML_CLIENT_SECRET`, de um aplicativo criado em [Mercado Livre Developers](https://developers.mercadolivre.com.br).
 - **Link que o robô não conseguiu ligar:** fica em `LINKS-GERADOS.txt` para a próxima rodada.
 
 ## Cuidados
 
 - O aviso de publicidade aparece no topo de toda página, como pede o Conar. Não tire.
 - Não use Google Ads levando para estas páginas com o objetivo de empurrar o link de afiliado: o programa proíbe.
-- O robô lê páginas públicas do Mercado Livre algumas vezes por dia. O Mercado Livre diz que tem medidas contra leitura automática; se começar a bloquear, diminua `produtosPorCategoria`.
+- O computador lê páginas públicas do Mercado Livre algumas vezes por dia. O Mercado Livre diz que tem medidas contra leitura automática; se começar a bloquear, diminua `produtosPorCategoria`.
 
 ## Testar no seu computador (opcional)
 

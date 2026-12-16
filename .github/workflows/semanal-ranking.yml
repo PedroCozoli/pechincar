@@ -1,51 +1,31 @@
-name: 1. Buscar mais vendidos (toda segunda)
+# O ranking é lido no computador (scripts/rodar-local.cmd). Aqui só abre o aviso da semana.
+name: 1. Avisar produtos sem link
 
 on:
-  schedule:
-    - cron: "47 11 * * 1"   # segunda, 08:47 em Brasília
-    - cron: "47 11 * * 2"   # terça, 08:47: tenta de novo só o que falhou na segunda
+  push:
+    branches: [main]
+    paths: ["dados/rodada-ranking.json"]
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
   issues: write
 
 concurrency:
-  group: pechincar
+  group: pechincar-aviso
   cancel-in-progress: false
 
 jobs:
-  ranking:
+  aviso:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Ler o ranking de mais vendidos
-        id: ranking
-        env:
-          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
-          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
-          SO_O_QUE_FALHOU: ${{ github.event.schedule == '47 11 * * 2' && '1' || '' }}
-        run: node scripts/buscar-mais-vendidos.js
-
-      - name: Salvar
-        run: |
-          git config user.name "robo-pechincar"
-          git config user.email "robo-pechincar@users.noreply.github.com"
-          git add dados PRECISA-DE-LINK.txt
-          git diff --staged --quiet || git commit -m "Ranking da semana $(date -u +%F)"
-          git pull --rebase --autostash
-          git push
 
       - name: Avisar no GitHub quando houver produtos sem link ou categoria com falha
-        if: steps.ranking.outputs.avisar == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FALHARAM: ${{ steps.ranking.outputs.falharam }}
         run: |
+          FALHARAM=$(jq -r '.falharam | join(", ")' dados/rodada-ranking.json)
           N=$(grep -c . PRECISA-DE-LINK.txt || true)
           ANTIGOS=$(gh issue list --state open --limit 100 --json number,title \
             -q '.[] | select(.title | test("esperando link|Ranking incompleto")) | .number')

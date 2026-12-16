@@ -1,0 +1,2 @@
+# O Windows só lê .cmd direito com fim de linha CRLF
+*.cmd text eol=crlf
