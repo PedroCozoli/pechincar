@@ -21,6 +21,7 @@ Textos prontos para os perfis:
 | Quando | Quem | O que acontece |
 | --- | --- | --- |
 | Toda segunda | Robô | Lê o ranking de mais vendidos de cada categoria e lista os produtos novos em `PRECISA-DE-LINK.txt`. Abre um aviso (issue) no GitHub com a lista, e você recebe por e-mail. |
+| Toda terça | Robô | Tenta de novo só as categorias que falharam na segunda. |
 | Quando chegar o aviso | Você (2 min) | Copia a lista, cola no gerador de links do painel de afiliados do Mercado Livre, clica em Gerar e cola os links gerados em `LINKS-GERADOS.txt`. |
 | Logo depois | Robô | Abre cada link para saber de qual produto ele é (a ordem não importa), puxa nome, foto, preço e nota, monta o site e publica. Fecha o aviso. |
 | Toda quarta | Robô | Gera um vídeo vertical por categoria com os 5 mais vendidos: produto entrando com animação, preço de antes riscado e o de agora, selo de desconto, narração com voz de IA e legenda. Abre com o produto que mais caiu de preço. Tudo com ferramentas grátis. |
@@ -70,6 +71,7 @@ Pode colar com texto junto ou fora de ordem: o robô só pega os links e descobr
 
 - **Aba Actions com X vermelho:** clique no item para ver a mensagem. Os scripts escrevem em português o que aconteceu.
 - **"Não consegui abrir" o ranking ou um produto:** o Mercado Livre pode ter bloqueado o acesso naquele momento. O robô mantém os dados anteriores e tenta de novo no dia seguinte.
+- **Categoria que falhou no ranking:** o robô tenta 4 vezes, depois usa a API oficial, e o aviso da semana diz qual falhou. A API só funciona com os secrets `ML_CLIENT_ID` e `ML_CLIENT_SECRET`, de um aplicativo criado em [Mercado Livre Developers](https://developers.mercadolivre.com.br).
 - **Link que o robô não conseguiu ligar:** fica em `LINKS-GERADOS.txt` para a próxima rodada.
 
 ## Cuidados

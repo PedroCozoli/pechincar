@@ -3,6 +3,7 @@ name: 1. Buscar mais vendidos (toda segunda)
 on:
   schedule:
     - cron: "47 11 * * 1"   # segunda, 08:47 em Brasília
+    - cron: "47 11 * * 2"   # terça, 08:47: tenta de novo só o que falhou na segunda
   workflow_dispatch: {}
 
 permissions:
@@ -23,6 +24,11 @@ jobs:
           node-version: "20"
 
       - name: Ler o ranking de mais vendidos
+        id: ranking
+        env:
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          SO_O_QUE_FALHOU: ${{ github.event.schedule == '47 11 * * 2' && '1' || '' }}
         run: node scripts/buscar-mais-vendidos.js
 
       - name: Salvar
@@ -31,24 +37,43 @@ jobs:
           git config user.email "robo-pechincar@users.noreply.github.com"
           git add dados PRECISA-DE-LINK.txt
           git diff --staged --quiet || git commit -m "Ranking da semana $(date -u +%F)"
+          git pull --rebase --autostash
           git push
 
-      - name: Avisar no GitHub quando houver produtos sem link
+      - name: Avisar no GitHub quando houver produtos sem link ou categoria com falha
+        if: steps.ranking.outputs.avisar == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FALHARAM: ${{ steps.ranking.outputs.falharam }}
         run: |
           N=$(grep -c . PRECISA-DE-LINK.txt || true)
-          if [ "$N" -gt 0 ]; then
+          ANTIGOS=$(gh issue list --state open --limit 100 --json number,title \
+            -q '.[] | select(.title | test("esperando link|Ranking incompleto")) | .number')
+          if [ "$N" -gt 0 ] || [ -n "$FALHARAM" ]; then
             {
-              echo "Há $N produtos novos no ranking esperando link de afiliado."
-              echo
-              echo "1. Copie a lista abaixo."
-              echo "2. Cole no gerador de links do painel de afiliados do Mercado Livre e clique em Gerar."
-              echo "3. Copie os links gerados e cole no arquivo LINKS-GERADOS.txt deste repositório (botão de lápis, depois Commit changes)."
-              echo
-              echo '```'
-              cat PRECISA-DE-LINK.txt
-              echo '```'
+              if [ -n "$FALHARAM" ]; then
+                echo "**Categorias que falharam nesta rodada:** $FALHARAM. O ranking anterior delas foi mantido."
+                echo
+              fi
+              if [ "$N" -gt 0 ]; then
+                echo "Há $N produtos no ranking esperando link de afiliado."
+                echo
+                echo "1. Copie a lista abaixo."
+                echo "2. Cole no gerador de links do painel de afiliados do Mercado Livre e clique em Gerar."
+                echo "3. Copie os links gerados e cole no arquivo LINKS-GERADOS.txt deste repositório (botão de lápis, depois Commit changes)."
+                echo
+                echo '```'
+                cat PRECISA-DE-LINK.txt
+                echo '```'
+              fi
             } > aviso.md
-            gh issue create --title "$N produtos esperando link ($(date -u +%d/%m))" --body-file aviso.md
+            if [ "$N" -gt 0 ]; then
+              TITULO="$N produtos esperando link ($(date -u +%d/%m))"
+            else
+              TITULO="Ranking incompleto ($(date -u +%d/%m))"
+            fi
+            gh issue create --title "$TITULO" --body-file aviso.md
           fi
+          for n in $ANTIGOS; do
+            gh issue close "$n" --comment "Substituído pela rodada mais recente do ranking."
+          done

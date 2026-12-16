@@ -51,28 +51,128 @@ function extrairProdutos(html) {
   return achados;
 }
 
+// Lê a página de mais vendidos. O Mercado Livre às vezes bloqueia a leitura ou
+// responde com uma tela de verificação (sem produtos), por isso as novas tentativas.
+const ESPERAS = [20, 60, 120]; // segundos entre as 4 tentativas
+
+async function lerDaPagina(nome, id) {
+  const url = `https://www.mercadolivre.com.br/mais-vendidos/${id}`;
+  for (let i = 0; i <= ESPERAS.length; i++) {
+    const r = await baixar(url, 1);
+    const produtos = r.ok ? extrairProdutos(r.html) : [];
+    if (produtos.length) return produtos;
+    const motivo = r.ok ? "veio sem produtos" : `não abriu (${r.status})`;
+    const proxima = i < ESPERAS.length ? ` Nova tentativa em ${ESPERAS[i]}s.` : "";
+    console.log(`  ${nome}: a página ${motivo}, tentativa ${i + 1} de ${ESPERAS.length + 1}.${proxima}`);
+    if (proxima) await esperar(ESPERAS[i] * 1000);
+  }
+  return [];
+}
+
+// Pede um token da API oficial, uma vez por execução. Devolve null se não der.
+let tokenPedido;
+function obterToken() {
+  if (!tokenPedido) tokenPedido = pedirToken();
+  return tokenPedido;
+}
+
+async function pedirToken() {
+  const { ML_CLIENT_ID, ML_CLIENT_SECRET } = process.env;
+  if (!ML_CLIENT_ID || !ML_CLIENT_SECRET) {
+    console.log("  API oficial: faltam os secrets ML_CLIENT_ID e ML_CLIENT_SECRET.");
+    return null;
+  }
+  try {
+    const r = await fetch("https://api.mercadolibre.com/oauth/token", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: ML_CLIENT_ID,
+        client_secret: ML_CLIENT_SECRET,
+      }).toString(),
+    });
+    const d = JSON.parse(await r.text());
+    if (r.ok && d.access_token) return d.access_token;
+    console.log(`  API oficial: não deu o token (${r.status} ${d.error || ""} ${d.message || ""}).`);
+  } catch (e) {
+    console.log(`  API oficial: erro ao pedir o token (${e.message}).`);
+  }
+  return null;
+}
+
+// Transforma a resposta da API em produtos, na ordem do ranking.
+function produtosDaApi(resposta) {
+  const achados = [];
+  for (const { id, type } of resposta.content || []) {
+    if (!/^MLB\d+$/.test(id)) continue; // USER_PRODUCT (MLBU...) não tem um link que o sistema reconheça
+    if (type === "PRODUCT") achados.push({ codigo: id, url: `https://www.mercadolivre.com.br/p/${id}` });
+    else if (type === "ITEM") {
+      achados.push({ codigo: id, url: `https://produto.mercadolivre.com.br/${id.replace("MLB", "MLB-")}-_JM` });
+    }
+  }
+  return achados;
+}
+
+async function lerDaApi(nome, id) {
+  const token = await obterToken();
+  if (!token) return [];
+  try {
+    const r = await fetch(`https://api.mercadolibre.com/highlights/MLB/category/${id}`, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    });
+    const d = JSON.parse(await r.text());
+    if (!r.ok) {
+      console.log(`  ${nome}: a API oficial respondeu ${r.status} ${d.error || ""} ${d.message || ""}.`);
+      return [];
+    }
+    const produtos = produtosDaApi(d);
+    if (!produtos.length) console.log(`  ${nome}: a API oficial não trouxe produtos que dê para usar.`);
+    return produtos;
+  } catch (e) {
+    console.log(`  ${nome}: erro na API oficial (${e.message}).`);
+    return [];
+  }
+}
+
+// Passa o resultado para as próximas etapas do workflow do GitHub.
+function saida(nome, valor) {
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${nome}=${valor}\n`);
+}
+
 async function main() {
   const ranking = lerJson(ARQ_RANKING, {});
   const links = lerJson(ARQ_LINKS, {});
-  const precisa = [];
+  // Na rodada de terça, só tenta as categorias que falharam na segunda.
+  const soFalhas = process.env.SO_O_QUE_FALHOU === "1";
+  const vieram = [];
+  const falharam = [];
 
   for (const cat of config.categorias) {
-    let id = cat.mercadoLivreId || (ranking[cat.slug] && ranking[cat.slug].mercadoLivreId);
+    const anterior = ranking[cat.slug];
+    if (soFalhas && anterior && Date.now() - Date.parse(anterior.atualizadoEm) < 48 * 3600 * 1000) {
+      console.log(`${cat.nome}: já veio nesta semana.`);
+      continue;
+    }
+
+    let id = cat.mercadoLivreId || (anterior && anterior.mercadoLivreId);
     if (!id) id = await acharCategoria(cat.nomeNoMercadoLivre);
     if (!id) {
       console.log(`! Não achei a categoria "${cat.nomeNoMercadoLivre}". Confira o nome no config.json.`);
+      falharam.push(cat.nome);
       continue;
     }
 
-    const url = `https://www.mercadolivre.com.br/mais-vendidos/${id}`;
-    const r = await baixar(url);
-    if (!r.ok) {
-      console.log(`! Não consegui abrir ${url} (status ${r.status}). Mantive o ranking anterior.`);
-      continue;
-    }
-    const produtos = extrairProdutos(r.html).slice(0, config.produtosPorCategoria);
+    let origem = "página";
+    let produtos = await lerDaPagina(cat.nome, id);
     if (!produtos.length) {
-      console.log(`! A página de ${cat.nome} veio sem produtos. Mantive o ranking anterior.`);
+      origem = "API oficial";
+      produtos = await lerDaApi(cat.nome, id);
+    }
+    produtos = produtos.slice(0, config.produtosPorCategoria);
+    if (!produtos.length) {
+      console.log(`! ${cat.nome}: não consegui ler o ranking. Mantive o anterior.`);
+      falharam.push(cat.nome);
       continue;
     }
 
@@ -81,22 +181,34 @@ async function main() {
       atualizadoEm: new Date().toISOString(),
       produtos: produtos.map((p, i) => ({ posicao: i + 1, ...p })),
     };
-    console.log(`${cat.nome}: ${produtos.length} produtos no ranking.`);
-
-    for (const p of produtos) if (!links[p.codigo]) precisa.push(p.url);
+    vieram.push(cat.nome);
+    console.log(`${cat.nome}: ${produtos.length} produtos no ranking (${origem}).`);
     await esperar(2000);
   }
 
   salvarJson(ARQ_RANKING, ranking);
 
-  const unicos = [...new Set(precisa)];
+  // A lista sai do ranking inteiro: categoria que falhou continua com os pendentes dela.
+  const precisa = new Map();
+  for (const cat of config.categorias) {
+    for (const p of (ranking[cat.slug] && ranking[cat.slug].produtos) || []) {
+      if (!links[p.codigo]) precisa.set(p.codigo, p.url);
+    }
+  }
+  const unicos = [...precisa.values()];
   fs.writeFileSync(ARQ_PRECISA, unicos.join("\n") + (unicos.length ? "\n" : ""));
+
+  saida("falharam", falharam.join(", "));
+  // Na terça só vale um aviso novo se alguma categoria tiver vindo.
+  saida("avisar", !soFalhas || vieram.length > 0);
+
+  console.log(`\nVieram: ${vieram.join(", ") || "nenhuma"}. Falharam: ${falharam.join(", ") || "nenhuma"}.`);
   console.log(
     unicos.length
-      ? `\n${unicos.length} produtos precisam de link. Lista em PRECISA-DE-LINK.txt.`
-      : "\nTodos os produtos do ranking já têm link."
+      ? `${unicos.length} produtos precisam de link. Lista em PRECISA-DE-LINK.txt.`
+      : "Nenhum produto do ranking está esperando link."
   );
 }
 
 if (require.main === module) main();
-module.exports = { extrairProdutos };
+module.exports = { extrairProdutos, produtosDaApi };
