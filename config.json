@@ -3,7 +3,7 @@
   "slogan": "Os mais vendidos para o seu carro, com preço conferido todo dia",
   "urlDoSite": "https://pedrocozoli.github.io/pechincar",
   "produtosPorCategoria": 15,
-  "categoriaRaiz": "MLB1747",
+  "categoriaRaiz": "MLB5672",
   "categorias": [
     {
       "slug": "som-automotivo",
@@ -15,7 +15,8 @@
       "slug": "multimidia",
       "nome": "Central multimídia",
       "descricao": "Centrais multimídia e adaptadores CarPlay e Android Auto.",
-      "nomeNoMercadoLivre": "Centrais Multimídia"
+      "nomeNoMercadoLivre": "Estéreos",
+      "mercadoLivreId": "MLB455582"
     },
     {
       "slug": "ferramentas-e-viagem",
