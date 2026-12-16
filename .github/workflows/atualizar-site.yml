@@ -48,5 +48,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # O GitHub às vezes demora alguns segundos para enxergar o pacote recém-enviado
+      - run: sleep 20
       - id: publicar
         uses: actions/deploy-pages@v4
