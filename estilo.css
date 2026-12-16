@@ -1,0 +1,33 @@
+:root { --tinta: #1b1f24; --suave: #5b6470; --linha: #e3e6ea; --fundo: #f6f7f9; --acento: #0b5cad; --botao: #ffe600; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fundo); }
+a { color: var(--acento); }
+.faixa { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.topo { background: #fff; border-bottom: 1px solid var(--linha); }
+.topo .faixa { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding-top: 12px; padding-bottom: 12px; }
+.marca { font-weight: 800; font-size: 22px; color: var(--tinta); text-decoration: none; letter-spacing: -0.3px; }
+.slogan { color: var(--suave); font-size: 13px; flex-basis: 100%; margin-top: -6px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+nav a { color: var(--suave); text-decoration: none; font-size: 15px; }
+nav a:hover { color: var(--tinta); }
+h1 { font-size: 26px; line-height: 1.25; margin: 20px 0 8px; }
+h2 { font-size: 20px; margin: 28px 0 12px; }
+h2 a { color: var(--tinta); text-decoration: none; }
+.intro { color: var(--suave); margin-top: 0; }
+.aviso { background: #fff; border: 1px solid var(--linha); border-left: 4px solid var(--acento); padding: 10px 14px; font-size: 14px; color: var(--suave); margin: 16px 0 0; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.produto { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--linha); border-radius: 8px; padding: 16px; }
+.produto img { width: 100%; height: 180px; object-fit: contain; margin-bottom: 12px; }
+.produto h3 { font-size: 15px; font-weight: 500; margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.posicao { position: absolute; top: 10px; left: 10px; background: var(--tinta); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+.nota { font-size: 13px; color: var(--suave); margin: 0 0 6px; }
+.preco { font-size: 22px; font-weight: 700; margin: auto 0 12px; }
+.preco span { display: block; font-size: 12px; font-weight: 400; color: var(--suave); }
+.preco.sem { font-size: 15px; font-weight: 500; color: var(--suave); }
+.botao { display: block; text-align: center; background: var(--botao); color: var(--tinta); font-weight: 600; text-decoration: none; padding: 10px; border-radius: 6px; }
+.botao:hover { filter: brightness(0.95); }
+.mais { font-size: 15px; }
+.kit { margin-bottom: 32px; }
+.carros { color: var(--suave); font-size: 14px; }
+.total { font-size: 18px; }
+.rodape { color: var(--suave); font-size: 13px; padding-top: 32px; padding-bottom: 32px; }

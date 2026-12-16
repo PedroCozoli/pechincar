@@ -1,0 +1,54 @@
+name: 1. Buscar mais vendidos (toda segunda)
+
+on:
+  schedule:
+    - cron: "47 11 * * 1"   # segunda, 08:47 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: pechincar
+  cancel-in-progress: false
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Ler o ranking de mais vendidos
+        run: node scripts/buscar-mais-vendidos.js
+
+      - name: Salvar
+        run: |
+          git config user.name "robo-pechincar"
+          git config user.email "robo-pechincar@users.noreply.github.com"
+          git add dados PRECISA-DE-LINK.txt
+          git diff --staged --quiet || git commit -m "Ranking da semana $(date -u +%F)"
+          git push
+
+      - name: Avisar no GitHub quando houver produtos sem link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          N=$(grep -c . PRECISA-DE-LINK.txt || true)
+          if [ "$N" -gt 0 ]; then
+            {
+              echo "Há $N produtos novos no ranking esperando link de afiliado."
+              echo
+              echo "1. Copie a lista abaixo."
+              echo "2. Cole no gerador de links do painel de afiliados do Mercado Livre e clique em Gerar."
+              echo "3. Copie os links gerados e cole no arquivo LINKS-GERADOS.txt deste repositório (botão de lápis, depois Commit changes)."
+              echo
+              echo '```'
+              cat PRECISA-DE-LINK.txt
+              echo '```'
+            } > aviso.md
+            gh issue create --title "$N produtos esperando link ($(date -u +%d/%m))" --body-file aviso.md
+          fi

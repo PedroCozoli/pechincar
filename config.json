@@ -1,0 +1,27 @@
+{
+  "nomeDoSite": "Pechincar",
+  "slogan": "Os mais vendidos para o seu carro, com preço conferido todo dia",
+  "urlDoSite": "https://pedrocozoli.github.io/pechincar",
+  "produtosPorCategoria": 15,
+  "categoriaRaiz": "MLB1747",
+  "categorias": [
+    {
+      "slug": "som-automotivo",
+      "nome": "Som automotivo",
+      "descricao": "Rádios, módulos, alto-falantes e processadores mais vendidos.",
+      "nomeNoMercadoLivre": "Som Automotivo"
+    },
+    {
+      "slug": "multimidia",
+      "nome": "Central multimídia",
+      "descricao": "Centrais multimídia e adaptadores CarPlay e Android Auto.",
+      "nomeNoMercadoLivre": "Centrais Multimídia"
+    },
+    {
+      "slug": "ferramentas-e-viagem",
+      "nome": "Acessórios para viagem",
+      "descricao": "Compressor de pneu, carregador de bateria e outros itens para a estrada.",
+      "nomeNoMercadoLivre": "Ferramentas para Veículos"
+    }
+  ]
+}

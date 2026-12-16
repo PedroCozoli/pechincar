@@ -1,0 +1,5 @@
+site/
+node_modules/
+aviso.md
+videos/modelo/
+__pycache__/

@@ -1,0 +1,3 @@
+As fontes Inter (Inter-*.otf) são de Rasmus Andersson e estão sob a SIL Open Font License 1.1.
+Podem ser usadas, incluídas e redistribuídas livremente, inclusive em projetos comerciais.
+Texto completo da licença: https://openfontlicense.org

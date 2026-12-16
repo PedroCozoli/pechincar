@@ -1,0 +1,42 @@
+name: 4. Postar um vídeo por dia
+
+on:
+  schedule:
+    - cron: "23 21 * * *"   # todo dia, 18:23 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pechincar
+  cancel-in-progress: false
+
+jobs:
+  postar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+
+      - name: Postar no YouTube, Instagram e Facebook
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: python videos/publicar.py
+
+      - name: Salvar o que foi postado
+        if: always()
+        run: |
+          git config user.name "robo-pechincar"
+          git config user.email "robo-pechincar@users.noreply.github.com"
+          git add -A videos/saida
+          git diff --staged --quiet || git commit -m "Postagens $(date -u +%F)"
+          git push

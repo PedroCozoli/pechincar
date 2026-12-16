@@ -1,0 +1,57 @@
+name: 3. Gerar vídeos da semana (toda quarta)
+
+on:
+  schedule:
+    - cron: "41 12 * * 3"   # quarta, 09:41 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: pechincar
+  cancel-in-progress: false
+
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar FFmpeg e bibliotecas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q kokoro-onnx==0.6.1 soundfile pillow requests
+
+      - name: Guardar o modelo de voz entre execuções
+        uses: actions/cache@v4
+        with:
+          path: videos/modelo
+          key: kokoro-v1.0-int8
+
+      - name: Baixar o modelo de voz (só na primeira vez)
+        run: |
+          mkdir -p videos/modelo
+          cd videos/modelo
+          [ -f kokoro-v1.0.int8.onnx ] || curl -sSL -o kokoro-v1.0.int8.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+          [ -f voices-v1.0.bin ] || curl -sSL -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+
+      - name: Gerar os vídeos
+        run: python videos/gerar_videos.py
+
+      - name: Salvar
+        run: |
+          git config user.name "robo-pechincar"
+          git config user.email "robo-pechincar@users.noreply.github.com"
+          git add videos/saida
+          git diff --staged --quiet || git commit -m "Vídeos da semana $(date -u +%F)"
+          git push
+
+      - name: Publicar o site com os vídeos novos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run atualizar-site.yml
