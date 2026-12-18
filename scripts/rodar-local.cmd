@@ -20,6 +20,10 @@ set COMECOU=1
 set GIT_TERMINAL_PROMPT=0
 set GCM_INTERACTIVE=never
 set SO_O_QUE_FALHOU=
+rem Leitura de paginas do Mercado Livre (HTML do ranking e dos produtos): DESLIGADA.
+rem O guia de boas praticas do DevCenter proibe web crawling; os dados vem so da API oficial.
+rem Nao mude para 1 sem autorizacao por escrito do Mercado Livre.
+set LER_PAGINAS_ML=0
 echo.
 echo ==== %date% %time% %1
 
@@ -27,19 +31,20 @@ rem Se o mesmo trecho mudou nos dois lados, fica o que esta no GitHub (links rec
 git pull --rebase --autostash -X ours
 if errorlevel 1 goto falhou
 
-if "%1"=="links" goto links
+rem Os links colados entram antes do ranking: a ordem deles segue a lista
+rem PRECISA-DE-LINK.txt do aviso, e o ranking novo reescreve essa lista.
+node scripts/importar-links.js
+if "%1"=="links" goto enviar
 if "%1"=="ranking" goto ranking
 for /f %%d in ('powershell -NoProfile -Command "[int](Get-Date).DayOfWeek"') do set DIA=%%d
 if "%DIA%"=="1" goto ranking
-if not "%DIA%"=="2" goto links
+if not "%DIA%"=="2" goto dados
 set SO_O_QUE_FALHOU=1
 
 :ranking
 node scripts/buscar-mais-vendidos.js
 
-:links
-node scripts/importar-links.js
-if "%1"=="links" goto enviar
+:dados
 node scripts/atualizar-dados.js
 
 :enviar

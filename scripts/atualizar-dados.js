@@ -5,7 +5,7 @@
 // Uso: node scripts/atualizar-dados.js
 const path = require("path");
 const {
-  DADOS, BLOQUEIO, lerJson, salvarJson, baixar, esperar, produtoEmDestaque, estaCompleto,
+  DADOS, BLOQUEIO, lerJson, salvarJson, baixar, esperar, estaCompleto, LER_PAGINAS,
 } = require("./comum");
 
 const ARQ_RANKING = path.join(DADOS, "ranking.json");
@@ -121,7 +121,8 @@ async function main() {
   for (const codigo of comLink) {
     let novo = null;
 
-    if (bloqueios < MAX_BLOQUEIOS) {
+    // Leitura da página do produto: só com LER_PAGINAS_ML=1 (desligada).
+    if (LER_PAGINAS && bloqueios < MAX_BLOQUEIOS) {
       const r = await baixar(links[codigo].url, 1);
       if (r.ok) novo = extrairDados(r.html);
       else console.log(`! ${codigo}: página não abriu (${r.status}).`);
@@ -132,14 +133,7 @@ async function main() {
       await esperar(1500);
     }
 
-    // Produto ainda sem dados: usa a página do próprio link de afiliado.
-    // Só nesse caso, para o robô não ficar gerando cliques nos seus links todo dia.
-    if (!(novo && novo.preco) && !estaCompleto(produtos[codigo])) {
-      const r = await baixar(links[codigo].link, 1);
-      const destaque = r.ok && produtoEmDestaque(r.html);
-      if (destaque && destaque.codigos.includes(codigo)) novo = destaque.dados;
-      await esperar(1500);
-    }
+    // O link de afiliado (meli.la) NUNCA é aberto pelo robô: contaria como clique artificial.
 
     if (novo && (novo.nome || novo.preco)) lidos++;
     else falhas++;

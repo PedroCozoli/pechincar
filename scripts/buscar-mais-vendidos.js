@@ -6,7 +6,7 @@
 const path = require("path");
 const fs = require("fs");
 const {
-  RAIZ, DADOS, lerJson, salvarJson, baixar, esperar, codigoDoLink, linkLimpo,
+  RAIZ, DADOS, lerJson, salvarJson, baixar, esperar, codigoDoLink, linkLimpo, LER_PAGINAS,
 } = require("./comum");
 
 const config = lerJson(path.join(RAIZ, "config.json"));
@@ -159,11 +159,12 @@ async function main() {
       continue;
     }
 
-    let origem = "página";
-    let produtos = await lerDaPagina(cat.nome, id);
-    if (!produtos.length) {
-      origem = "API oficial";
-      produtos = await lerDaApi(cat.nome, id);
+    // Só a API oficial. A leitura da página fica atrás de LER_PAGINAS_ML=1 (desligada).
+    let origem = "API oficial";
+    let produtos = await lerDaApi(cat.nome, id);
+    if (!produtos.length && LER_PAGINAS) {
+      origem = "página";
+      produtos = await lerDaPagina(cat.nome, id);
     }
     produtos = produtos.slice(0, config.produtosPorCategoria);
     if (!produtos.length) {

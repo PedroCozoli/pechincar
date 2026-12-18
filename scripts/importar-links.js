@@ -1,21 +1,26 @@
 // Passo 3 (automático, depois que você cola os links):
-// lê os links de afiliado colados em LINKS-GERADOS.txt e liga cada um ao seu produto.
+// lê os links de afiliado colados em LINKS-GERADOS.txt e liga cada um ao seu produto
+// PELA ORDEM: o 1º link é do 1º produto de PRECISA-DE-LINK.txt, o 2º do 2º, e assim por diante.
+// (O gerador de links do painel de afiliados devolve os links na mesma ordem da lista colada.)
 //
-// Cada link é aberto para ver para qual produto ele leva, então a ordem não importa.
-// A mesma página já traz nome, foto e preço, que são guardados em dados/produtos.json.
-// Link que não dá para identificar fica em LINKS-GERADOS.txt para a próxima rodada.
+// Nenhum link é aberto: abrir o link de afiliado pelo robô contaria como clique artificial.
+// Nome, foto e preço vêm depois, pela API oficial (atualizar-dados.js).
+//
+// Se a quantidade de links for diferente da de produtos, NADA é importado:
+// os links ficam em LINKS-GERADOS.txt e o problema vai para dados/problema-links.json,
+// que faz o GitHub reabrir o aviso da semana com a explicação.
 //
 // Uso: node scripts/importar-links.js
 const path = require("path");
 const fs = require("fs");
-const { RAIZ, DADOS, lerJson, salvarJson, baixar, esperar, codigoDoLink, produtoEmDestaque } = require("./comum");
-const { extrairDados, guardarDados } = require("./atualizar-dados");
+const { RAIZ, DADOS, lerJson, salvarJson, codigoDoLink } = require("./comum");
+const { guardarDados } = require("./atualizar-dados");
 
 const ARQ_COLADOS = path.join(RAIZ, "LINKS-GERADOS.txt");
 const ARQ_PRECISA = path.join(RAIZ, "PRECISA-DE-LINK.txt");
 const ARQ_LINKS = path.join(DADOS, "links.json");
 const ARQ_PRODUTOS = path.join(DADOS, "produtos.json");
-const ARQ_RANKING = path.join(DADOS, "ranking.json");
+const ARQ_PROBLEMA = path.join(DADOS, "problema-links.json");
 
 const RE_AFILIADO = /https?:\/\/(?:meli\.la\/[A-Za-z0-9]+|(?:www\.)?mercadolivre\.com\/sec\/[A-Za-z0-9]+)/g;
 
@@ -24,60 +29,68 @@ function lerLinhas(arquivo) {
   return fs.readFileSync(arquivo, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 }
 
-// Descobre de qual produto é o link. Devolve { codigo, dados } ou null.
-function identificar(r, conhecidos) {
-  if (!r.ok) return null;
-  const destaque = produtoEmDestaque(r.html);
-  if (destaque) {
-    const codigo = destaque.codigos.find((c) => conhecidos.has(c)) || destaque.codigos[0];
-    return { codigo, dados: destaque.dados };
-  }
-  // Alguns links levam direto para a página do produto.
-  const codigo = codigoDoLink(new URL(r.url).pathname);
-  return codigo ? { codigo, dados: extrairDados(r.html) } : null;
+function avisarProblema(mensagem, afiliados, produtos) {
+  salvarJson(ARQ_PROBLEMA, {
+    em: new Date().toISOString(),
+    mensagem,
+    linksColados: afiliados.length,
+    produtosNaLista: produtos.length,
+  });
+  console.log(`! ${mensagem}`);
 }
 
-async function main() {
+// Liga links a produtos pela ordem. Devolve { ok, mensagem?, pares? } sem mexer em arquivos.
+function parear(afiliados, linhasPrecisa) {
+  const produtos = linhasPrecisa.map((url) => ({ url, codigo: codigoDoLink(url) }));
+  const semCodigo = produtos.filter((p) => !p.codigo);
+  if (semCodigo.length) {
+    return { ok: false, mensagem: `PRECISA-DE-LINK.txt tem ${semCodigo.length} linha(s) sem código de produto (ex.: ${semCodigo[0].url}). Nenhum link foi importado.` };
+  }
+  if (afiliados.length !== produtos.length) {
+    return {
+      ok: false,
+      mensagem:
+        `Foram colados ${afiliados.length} links em LINKS-GERADOS.txt, mas a lista PRECISA-DE-LINK.txt tem ${produtos.length} produtos. ` +
+        "Como os links são ligados pela ordem, nenhum foi importado. Gere os links de novo a partir da lista abaixo, " +
+        "na mesma ordem, e cole todos de uma vez no lugar dos que estão em LINKS-GERADOS.txt.",
+    };
+  }
+  return { ok: true, pares: produtos.map((p, i) => ({ ...p, link: afiliados[i] })) };
+}
+
+function main() {
   const texto = fs.existsSync(ARQ_COLADOS) ? fs.readFileSync(ARQ_COLADOS, "utf8") : "";
-  const afiliados = [...new Set(texto.match(RE_AFILIADO) || [])];
-  const pendentes = new Map(lerLinhas(ARQ_PRECISA).map((u) => [codigoDoLink(u), u]));
-  const links = lerJson(ARQ_LINKS, {});
-  const produtos = lerJson(ARQ_PRODUTOS, {});
-  const ranking = lerJson(ARQ_RANKING, {});
+  // Sem tirar repetidos: a posição de cada link é o que diz de qual produto ele é.
+  const afiliados = texto.match(RE_AFILIADO) || [];
+  const linhasPrecisa = lerLinhas(ARQ_PRECISA);
 
   if (!afiliados.length) {
     console.log("Nenhum link de afiliado em LINKS-GERADOS.txt. Nada a fazer.");
     return;
   }
-  console.log(`${afiliados.length} links colados, ${pendentes.size} produtos esperando link.`);
+  console.log(`${afiliados.length} links colados, ${linhasPrecisa.length} produtos esperando link.`);
 
-  const conhecidos = new Set(pendentes.keys());
-  for (const cat of Object.values(ranking)) for (const p of cat.produtos || []) conhecidos.add(p.codigo);
+  const r = parear(afiliados, linhasPrecisa);
+  if (!r.ok) {
+    avisarProblema(r.mensagem, afiliados, linhasPrecisa);
+    return; // não importa nada; LINKS-GERADOS.txt e PRECISA-DE-LINK.txt ficam como estão
+  }
 
-  const sobraram = [];
-  for (const link of afiliados) {
-    const achado = identificar(await baixar(link), conhecidos);
-    if (achado) {
-      const { codigo, dados } = achado;
-      const url = pendentes.get(codigo) || `https://www.mercadolivre.com.br/p/${codigo}`;
-      links[codigo] = { link, url, em: new Date().toISOString() };
-      guardarDados(produtos, codigo, links[codigo], dados);
-      pendentes.delete(codigo);
-      if (!conhecidos.has(codigo)) console.log(`! ${link} é do produto ${codigo}, que não está no ranking.`);
-    } else {
-      console.log(`! Não consegui saber de qual produto é ${link}. Ficou em LINKS-GERADOS.txt.`);
-      sobraram.push(link);
-    }
-    await esperar(1500);
+  const links = lerJson(ARQ_LINKS, {});
+  const produtos = lerJson(ARQ_PRODUTOS, {});
+  const agora = new Date().toISOString();
+  for (const { codigo, url, link } of r.pares) {
+    links[codigo] = { link, url, em: agora };
+    guardarDados(produtos, codigo, links[codigo], {});
   }
 
   salvarJson(ARQ_LINKS, links);
   salvarJson(ARQ_PRODUTOS, produtos);
-  fs.writeFileSync(ARQ_COLADOS, sobraram.join("\n") + (sobraram.length ? "\n" : ""));
-  const restantes = [...pendentes.values()];
-  fs.writeFileSync(ARQ_PRECISA, restantes.join("\n") + (restantes.length ? "\n" : ""));
-
-  console.log(`${afiliados.length - sobraram.length} links ligados. ${restantes.length} produtos ainda sem link.`);
+  fs.writeFileSync(ARQ_COLADOS, "");
+  fs.writeFileSync(ARQ_PRECISA, "");
+  if (fs.existsSync(ARQ_PROBLEMA)) fs.unlinkSync(ARQ_PROBLEMA);
+  console.log(`${r.pares.length} links ligados pela ordem. Nenhum produto ainda sem link.`);
 }
 
-main();
+if (require.main === module) main();
+module.exports = { parear };

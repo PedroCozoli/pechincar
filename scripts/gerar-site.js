@@ -4,7 +4,7 @@
 // Uso: node scripts/gerar-site.js
 const path = require("path");
 const fs = require("fs");
-const { RAIZ, DADOS, lerJson, escapar, reais, estaCompleto } = require("./comum");
+const { RAIZ, DADOS, lerJson, escapar, reais, estaCompleto, precoRecente } = require("./comum");
 
 const config = lerJson(path.join(RAIZ, "config.json"));
 const ranking = lerJson(path.join(DADOS, "ranking.json"), {});
@@ -55,15 +55,30 @@ ${corpo}
 <p>Preços conferidos automaticamente no Mercado Livre e sujeitos a mudança. O valor certo é o que aparece no Mercado Livre na hora da compra.</p>
 <p>© ${new Date().getFullYear()} ${escapar(config.nomeDoSite)}</p>
 </footer>
+${SCRIPT_PRECO}
 </body>
 </html>
 `;
 }
 
+// Preço só aparece se foi conferido há 7 dias ou menos. Mais velho: "Ver preço no Mercado Livre".
+const DIAS_PRECO_SITE = 7;
+const SEM_PRECO = "Ver preço no Mercado Livre";
+
+// O site é estático: este script refaz a conferência na hora em que a página é aberta,
+// para um preço não passar dos 7 dias entre uma montagem e outra.
+const SCRIPT_PRECO = `<script>
+(function(){var lim=${DIAS_PRECO_SITE}*864e5,agora=Date.now();
+document.querySelectorAll("[data-conferido]").forEach(function(e){
+var t=Date.parse(e.getAttribute("data-conferido"));if(!(agora-t<=lim)){
+if(e.hasAttribute("data-total")){e.remove();return;}
+e.className="preco sem";e.textContent=${JSON.stringify(SEM_PRECO)};}});})();
+</script>`;
+
 function cartao(p, posicao) {
-  const preco = p.preco
-    ? `<p class="preco">${reais(p.preco)}<span>conferido em ${dataCurta(p.precoConferidoEm)}</span></p>`
-    : `<p class="preco sem">Veja o preço no Mercado Livre</p>`;
+  const preco = precoRecente(p, DIAS_PRECO_SITE)
+    ? `<p class="preco" data-conferido="${escapar(p.precoConferidoEm)}">${reais(p.preco)}<span>conferido em ${dataCurta(p.precoConferidoEm)}</span></p>`
+    : `<p class="preco sem">${SEM_PRECO}</p>`;
   const nota = p.nota ? `<p class="nota">Nota ${p.nota.toFixed(1).replace(".", ",")}${p.avaliacoes ? ` · ${p.avaliacoes.toLocaleString("pt-BR")} avaliações` : ""}</p>` : "";
   return `<article class="produto">
 ${posicao ? `<span class="posicao">${posicao}º</span>` : ""}
@@ -117,13 +132,16 @@ ${lista.length ? `<div class="grade">${lista.map((p) => cartao(p, p.posicao)).jo
   if (kits.length) {
     const blocos = kits.map((kit) => {
       const itens = (kit.itens || []).map((c) => produtos[c]).filter(estaCompleto);
-      const total = itens.reduce((s, p) => s + (p.preco || 0), 0);
+      // Total só quando todos os preços do kit são recentes; a data do total é a do preço mais antigo.
+      const todosRecentes = itens.length > 0 && itens.every((p) => precoRecente(p, DIAS_PRECO_SITE));
+      const total = todosRecentes ? itens.reduce((s, p) => s + p.preco, 0) : 0;
+      const maisAntigo = todosRecentes ? itens.map((p) => p.precoConferidoEm).sort()[0] : "";
       return `<section class="kit">
 <h2>${escapar(kit.nome)}</h2>
 ${kit.descricao ? `<p>${escapar(kit.descricao)}</p>` : ""}
 ${kit.carros ? `<p class="carros">Para: ${escapar(kit.carros.join(", "))}</p>` : ""}
 <div class="grade">${itens.map((p) => cartao(p)).join("\n")}</div>
-${total && itens.length === (kit.itens || []).length ? `<p class="total">Total do kit: <strong>${reais(total)}</strong> (soma dos preços conferidos)</p>` : ""}
+${total && itens.length === (kit.itens || []).length ? `<p class="total" data-total data-conferido="${escapar(maisAntigo)}">Total do kit: <strong>${reais(total)}</strong> (soma dos preços conferidos)</p>` : ""}
 </section>`;
     });
     const titulo = "Kits de som montados, peça por peça";

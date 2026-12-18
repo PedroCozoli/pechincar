@@ -1,8 +1,7 @@
-name: 4. Postar um vídeo por dia
+name: 4. Postar um vídeo (só manual)
 
+# Sem agendamento: nada vai ao ar sem alguém assistir ao vídeo e rodar este workflow à mão.
 on:
-  schedule:
-    - cron: "23 21 * * *"   # todo dia, 18:23 em Brasília
   workflow_dispatch: {}
 
 permissions:

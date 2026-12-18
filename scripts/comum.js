@@ -27,6 +27,11 @@ function salvarJson(arquivo, dados) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Ler o HTML das páginas do Mercado Livre (ranking e produtos) fica DESLIGADO.
+// O guia de boas práticas do DevCenter proíbe web crawling: os dados vêm só da API oficial.
+// O código da leitura continua aqui, mas só roda com LER_PAGINAS_ML=1.
+const LER_PAGINAS = process.env.LER_PAGINAS_ML === "1";
+
 // Status devolvido quando o Mercado Livre troca a página por uma verificação de conta.
 const BLOQUEIO = "verificação de conta";
 
@@ -111,6 +116,13 @@ function estaCompleto(p) {
   return Boolean(p && p.link && p.nome && p.nome !== p.codigo && p.imagem && p.preco);
 }
 
+// O preço foi conferido há no máximo `dias` dias? Sem data de conferência, não conta como recente.
+function precoRecente(p, dias, agora = Date.now()) {
+  if (!p || !p.preco || !p.precoConferidoEm) return false;
+  const quando = Date.parse(p.precoConferidoEm);
+  return !isNaN(quando) && agora - quando <= dias * 24 * 3600 * 1000;
+}
+
 // Link limpo do produto, sem rastreio.
 function linkLimpo(url) {
   return url.split("#")[0].split("?")[0];
@@ -144,7 +156,7 @@ function hoje() {
 }
 
 module.exports = {
-  RAIZ, DADOS, lerJson, salvarJson, baixar, esperar,
-  BLOQUEIO, produtoEmDestaque, estaCompleto,
+  RAIZ, DADOS, lerJson, salvarJson, baixar, esperar, LER_PAGINAS,
+  BLOQUEIO, produtoEmDestaque, estaCompleto, precoRecente,
   codigoDoLink, linkLimpo, slug, escapar, reais, hoje,
 };

@@ -125,8 +125,25 @@ def baixar_imagem(url):
 
 # ---------- preço: antes e agora ----------
 
+DIAS_PRECO_VIDEO = 3  # só entra produto com preço conferido há 3 dias ou menos
+
+
+def preco_recente(p, agora, dias=DIAS_PRECO_VIDEO):
+    """O preço foi conferido há no máximo `dias` dias? Sem data, não conta."""
+    data = p.get("precoConferidoEm")
+    if not p.get("preco") or not data:
+        return False
+    try:
+        quando = datetime.fromisoformat(data.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return timedelta(0) <= agora - quando <= timedelta(days=dias)
+
+
 def comparacao(p, hoje):
-    """Devolve {'antes','rotulo','fala','pct'} quando há queda real e comprovável de preço."""
+    """Devolve {'antes','rotulo','fala','pct'} quando há queda real e comprovável de preço.
+    O "antes" só vem do histórico registrado (com a data do registro) ou do preço riscado
+    do anúncio (com a data em que foi conferido). Sempre com data no rótulo da tela."""
     preco = p.get("preco")
     if not preco:
         return None
@@ -139,7 +156,7 @@ def comparacao(p, hoje):
                 "pct": round((antes - preco) / antes * 100)}
     original = p.get("precoOriginal")
     if original and original > preco * 1.05:
-        return {"antes": original, "rotulo": "preço riscado no anúncio", "fala": "no anúncio",
+        return {"antes": original, "rotulo": f"preço riscado no anúncio em {p['data_preco']}", "fala": "no anúncio",
                 "pct": round((original - preco) / original * 100)}
     return None
 
@@ -458,7 +475,7 @@ def montar_video(cat, itens, gancho, falas, voz, semana, site, destino):
             p = gancho
             titulo = camada_titulo([(f"CAIU {p['comp']['pct']}%", "x", 150, AMARELO),
                                     (f"{reais(p['comp']['antes'])}  →  {reais(p['preco'])}", "b", 58, BRANCO),
-                                    (p["comp"]["rotulo"], "s", 32, CINZA)])
+                                    (f"antes: {p['comp']['rotulo']} · agora: conferido em {p['data_preco']}", "s", 30, CINZA)])
         else:
             p = itens[0]
             titulo = camada_titulo([("TOP 5", "x", 150, AMARELO), (cat["nome"].upper(), "x", 76, BRANCO),
@@ -535,12 +552,12 @@ def main():
         itens = []
         for r in ranking.get(cat["slug"], {}).get("produtos", []):
             p = produtos.get(r["codigo"])
-            # Só entra produto completo: link, nome de verdade (não o código), foto e preço
+            # Só entra produto completo: link, nome de verdade (não o código), foto e
+            # preço conferido há no máximo DIAS_PRECO_VIDEO dias
             if (p and p.get("link") and p.get("nome") and p["nome"] != p.get("codigo")
-                    and p.get("imagem") and p.get("preco")):
-                data = p.get("precoConferidoEm")
-                quando = (datetime.fromisoformat(data.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%d/%m")
-                          if data else semana)
+                    and p.get("imagem") and preco_recente(p, agora)):
+                data = p["precoConferidoEm"]
+                quando = datetime.fromisoformat(data.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%d/%m")
                 p = {**p, "data_preco": quando}
                 p["comp"] = comparacao(p, agora)
                 p["menor30"] = menor_em_30(p, agora)
@@ -548,7 +565,8 @@ def main():
             if len(itens) == TOP:
                 break
         if len(itens) < 3:
-            print(f"{cat['nome']}: só {len(itens)} produtos completos; preciso de 3 ou mais. Pulei.")
+            print(f"{cat['nome']}: só {len(itens)} produtos completos com preço de até {DIAS_PRECO_VIDEO} dias; "
+                  "preciso de 3 ou mais. Pulei.")
             continue
 
         com_queda = [p for p in itens if p.get("comp")]
@@ -590,6 +608,8 @@ def main():
             "legenda_curta": f"Top {len(itens)} mais vendidos de {nome_cat} da semana. Links na bio e em {site}. #publi #feitocomIA",
             "duracao": round(total, 1),
             "criadoEm": agora.isoformat(),
+            # Data do preço mais antigo do vídeo: o publicar.py não posta depois de 3 dias dela.
+            "precoMaisAntigoEm": min(p["precoConferidoEm"] for p in itens),
             "publicado": {},
         }
         (SAIDA / f"{nome_arquivo}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

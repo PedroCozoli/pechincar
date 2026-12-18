@@ -27,11 +27,25 @@ def config():
     return json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
 
 
+DIAS_PRECO_VIDEO = 3  # não posta vídeo cujo preço mais antigo foi conferido há mais de 3 dias
+
+
+def preco_ainda_recente(info):
+    data = info.get("precoMaisAntigoEm")
+    if not data:
+        return False
+    quando = datetime.fromisoformat(data.replace("Z", "+00:00"))
+    return datetime.now(timezone.utc) - quando <= timedelta(days=DIAS_PRECO_VIDEO)
+
+
 def pendentes(rede):
     itens = []
     for arq in sorted(SAIDA.glob("*.json")):
         info = json.loads(arq.read_text(encoding="utf-8"))
         if rede not in info.get("publicado", {}) and (SAIDA / info["arquivo"]).exists():
+            if not preco_ainda_recente(info):
+                print(f"{rede}: pulei {info['arquivo']}: preço conferido há mais de {DIAS_PRECO_VIDEO} dias.")
+                continue
             itens.append((arq, info))
     return itens
 
