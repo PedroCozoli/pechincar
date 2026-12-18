@@ -69,12 +69,12 @@ Cole **todos os links de uma vez, na mesma ordem da lista**. O robô liga cada l
 
 ## A parte que roda no seu computador
 
-O Mercado Livre bloqueia as leituras feitas pelo GitHub, então elas rodam aqui, pelo Agendador de Tarefas do Windows:
+Os pedidos à API do Mercado Livre rodam aqui, pelo Agendador de Tarefas do Windows (pelo lançador `scripts\sem-janela.vbs`, que não abre janela e devolve o código de erro):
 
-- **Pechincar - rodada do dia:** todo dia às 7h. Se o computador estiver desligado, roda assim que possível.
-- **Pechincar - links colados:** a cada 30 minutos, só trabalha se houver links novos.
+- **Pechincar - rodada do dia:** todo dia às 7h. Acorda o computador se ele estiver em suspensão; se estiver desligado, roda assim que possível. Se o `git pull` falhar, tenta de novo 3 vezes, com 30 s entre elas.
+- **Pechincar - links colados:** a cada 30 minutos, só trabalha se houver links novos. Se a rodada do dia estiver rodando, sai sem fazer nada (as duas nunca rodam juntas; veja `logs/trava.log`).
 
-O computador precisa estar ligado e com a sua sessão do Windows aberta (pode estar bloqueada). O que aconteceu fica em `logs/rodar-local.log`. Para rodar na hora, abra `scripts\rodar-local.cmd`. Não mude esta pasta de lugar sem refazer as tarefas.
+O computador precisa estar ligado e com a sua sessão do Windows aberta (pode estar bloqueada). O que aconteceu fica em `logs/rodar-local.log`. Quando falha, o Agendador mostra o resultado diferente de 0x0: 0x1 = não sincronizou com o GitHub, 0x2 = um script falhou, 0x3 = desistiu de esperar a outra tarefa. Para rodar na hora, abra `scripts\rodar-local.cmd`. Não mude esta pasta de lugar sem refazer as tarefas.
 
 ## Se algo der errado
 
