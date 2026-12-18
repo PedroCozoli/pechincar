@@ -1,0 +1,16 @@
+[
+  {
+    "categoria": "ferramentas-e-viagem",
+    "slug": "bateria-arriou",
+    "gancho": "Bateria arriou na viagem?",
+    "fala": "Bateria arriou no meio da viagem? Esses três mais vendidos do Mercado Livre resolvem.",
+    "palavras": ["auxiliar de partida", "carregador de bateria", "carregador inteligente bateria"]
+  },
+  {
+    "categoria": "ferramentas-e-viagem",
+    "slug": "pneu-murchou",
+    "gancho": "Pneu murchou na estrada?",
+    "fala": "Pneu murchou no meio da estrada? Esses três mais vendidos do Mercado Livre resolvem.",
+    "palavras": ["compressor de ar", "encher pneu", "inflador"]
+  }
+]
